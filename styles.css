@@ -115,14 +115,7 @@ button {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(4, 8, 18, 0.16), rgba(4, 8, 18, 0.3));
-  transition: background 0.4s ease;
-}
-
-body.has-background .page-shade {
-  background:
-    radial-gradient(circle at 50% 42%, rgba(4, 8, 18, 0.26), rgba(4, 8, 18, 0.55)),
-    linear-gradient(180deg, rgba(4, 8, 18, 0.38), rgba(4, 8, 18, 0.52));
+  background: transparent;
 }
 
 /* ---------------- Lock screen ---------------- */
