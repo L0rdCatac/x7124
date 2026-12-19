@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070b16">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="我的私人空间：睡眠记录与健康值。">
+  <title>我的空间</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ==================== 密码门 ==================== -->
+  <div id="lockScreen" class="lock-screen">
+    <div class="aurora" aria-hidden="true"></div>
+    <div class="stars" aria-hidden="true"></div>
+
+    <form id="lockForm" class="lock-card" novalidate>
+      <div class="lock-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="10" rx="2.5"></rect>
+          <path d="M8 10V7.5a4 4 0 0 1 8 0V10"></path>
+          <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </div>
+      <p class="eyebrow">PRIVATE SPACE</p>
+      <h1>我的空间</h1>
+      <p class="lock-desc">这里只属于你。输入密码后继续。</p>
+
+      <div class="password-field">
+        <label class="sr-only" for="passwordInput">访问密码</label>
+        <input
+          id="passwordInput"
+          name="password"
+          type="password"
+          placeholder="请输入访问密码"
+          autocomplete="current-password"
+          autocapitalize="off"
+          spellcheck="false"
+          aria-describedby="lockError"
+          required
+        >
+        <button type="button" id="togglePasswordBtn" class="password-toggle" aria-label="显示密码">显示</button>
+      </div>
+
+      <p id="lockError" class="lock-error" role="alert" aria-live="polite"></p>
+
+      <button id="unlockBtn" class="btn btn-primary btn-block" type="submit">
+        <span class="btn-label">进入空间</span>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+
+      <p class="lock-foot">解锁状态仅保留在当前标签页；关闭页面后需重新输入密码。</p>
+    </form>
+  </div>
+
+  <!-- ==================== 主界面 ==================== -->
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top" aria-label="我的空间首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z"></path>
+              <path d="M17.5 4.5v2.2M16.4 5.6h2.2"></path>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>我的空间</strong>
+            <small>MY SPACE</small>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="页面导航">
+          <a href="#overview">总览</a>
+          <a href="#sleep">睡眠</a>
+          <a href="#settings">设置</a>
+        </nav>
+
+        <button id="lockBtn" class="btn btn-ghost btn-small" type="button" title="锁定并返回密码页">锁定</button>
+      </div>
+    </header>
+
+    <main id="top" class="main">
+      <!-- 总览 -->
+      <section id="overview" class="section-block overview">
+        <div class="hero-head">
+          <div>
+            <p class="eyebrow" id="todayLabel">今天</p>
+            <h1 id="greeting">欢迎回来</h1>
+            <p class="hero-desc">好好睡觉，是今天最重要的小事之一。</p>
+          </div>
+          <div class="hero-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="58" height="58" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M47 40.5A20 20 0 0 1 23.5 17 20 20 0 1 0 47 40.5Z"></path>
+              <path d="M45 12v6M42 15h6M52 25v4M50 27h4"></path>
+              <circle cx="12" cy="45" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="20" cy="54" r="0.8" fill="currentColor" stroke="none"></circle>
+            </svg>
+          </div>
+        </div>
+
+        <section class="panel score-panel" aria-labelledby="scoreTitle">
+          <div class="score-top">
+            <div class="score-ring-wrap">
+              <svg class="score-ring" viewBox="0 0 180 180" role="img" aria-label="健康值环形图">
+                <defs>
+                  <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#7dd3fc"></stop>
+                    <stop offset="55%" stop-color="#818cf8"></stop>
+                    <stop offset="100%" stop-color="#c084fc"></stop>
+                  </linearGradient>
+                </defs>
+                <circle class="score-ring-track" cx="90" cy="90" r="76"></circle>
+                <circle id="scoreRing" class="score-ring-value" cx="90" cy="90" r="76"></circle>
+              </svg>
+              <div class="score-ring-text">
+                <span class="score-value" id="scoreTotal">--</span>
+                <span class="score-unit">/ 100</span>
+              </div>
+            </div>
+
+            <div class="score-summary">
+              <div class="score-title-row">
+                <div>
+                  <p class="eyebrow">HEALTH SCORE</p>
+                  <h2 id="scoreTitle">健康值</h2>
+                </div>
+                <span id="scoreStatus" class="status-pill">等待记录</span>
+              </div>
+
+              <p id="scoreDesc" class="score-desc">最近 7 天还没有合格的睡眠记录，添加一条后就会生成健康值。</p>
+
+              <div class="stat-chips">
+                <div class="stat-chip">
+                  <span>有效夜晚</span>
+                  <strong id="statNights">0 / 7</strong>
+                </div>
+                <div class="stat-chip">
+                  <span>目标睡眠</span>
+                  <strong id="statTarget">8 小时</strong>
+                </div>
+                <div class="stat-chip">
+                  <span>目标入睡</span>
+                  <strong id="statBedGoal">23:00</strong>
+                </div>
+              </div>
+
+              <p id="scoreMeta" class="score-meta">按“今天 + 往前 6 天”的本地日历日计算。</p>
+            </div>
+          </div>
+
+          <div class="detail-strip" aria-label="关键统计">
+            <div class="detail-item">
+              <span>平均睡眠</span>
+              <strong id="detailAvgDur">--</strong>
+            </div>
+            <div class="detail-item">
+              <span>平均入睡</span>
+              <strong id="detailAvgBed">--</strong>
+            </div>
+            <div class="detail-item">
+              <span>入睡波动</span>
+              <strong id="detailBedSd">--</strong>
+            </div>
+            <div class="detail-item">
+              <span>工作日起床波动</span>
+              <strong id="detailWakeSd">--</strong>
+            </div>
+          </div>
+
+          <div class="subscores" id="subscores">
+            <article class="subscore" data-score="dur">
+              <div class="subscore-head">
+                <span class="subscore-name">睡眠时长</span>
+                <span class="subscore-points"><strong id="durScore">--</strong><span> / 40</span></span>
+              </div>
+              <div class="bar"><span class="bar-fill bar-dur" id="durBar"></span></div>
+              <p class="subscore-note">距离目标 ±0.35 小时内满分</p>
+            </article>
+
+            <article class="subscore" data-score="bed">
+              <div class="subscore-head">
+                <span class="subscore-name">入睡时间</span>
+                <span class="subscore-points"><strong id="bedScore">--</strong><span> / 25</span></span>
+              </div>
+              <div class="bar"><span class="bar-fill bar-bed" id="bedBar"></span></div>
+              <p class="subscore-note">早于目标不扣分，晚睡才扣</p>
+            </article>
+
+            <article class="subscore" data-score="reg">
+              <div class="subscore-head">
+                <span class="subscore-name">入睡规律</span>
+                <span class="subscore-points"><strong id="regScore">--</strong><span> / 20</span></span>
+              </div>
+              <div class="bar"><span class="bar-fill bar-reg" id="regBar"></span></div>
+              <p class="subscore-note">入睡时间波动越小越高</p>
+            </article>
+
+            <article class="subscore" data-score="wake">
+              <div class="subscore-head">
+                <span class="subscore-name">起床稳定</span>
+                <span class="subscore-points"><strong id="wakeScore">--</strong><span> / 15</span></span>
+              </div>
+              <div class="bar"><span class="bar-fill bar-wake" id="wakeBar"></span></div>
+              <p class="subscore-note">只看周一至周五的起床</p>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <!-- 睡眠记录 -->
+      <section id="sleep" class="section-block">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SLEEP LOG</p>
+            <h2>睡眠记录</h2>
+            <p class="section-desc">日期按起床当天记；跨零点会自动把入睡时间归到前一天。</p>
+          </div>
+        </div>
+
+        <div class="sleep-grid">
+          <section class="panel record-panel" aria-labelledby="recordTitle">
+            <div class="panel-head">
+              <h3 id="recordTitle">添加睡眠记录</h3>
+              <span class="panel-tag" id="recordModeTag">新记录</span>
+            </div>
+
+            <form id="recordForm" novalidate>
+              <div class="field">
+                <label for="recordDate">日期（起床当天）</label>
+                <input id="recordDate" type="date" required>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="bedTime">入睡时间</label>
+                  <input id="bedTime" type="time" value="23:00" required>
+                </div>
+                <div class="field">
+                  <label for="wakeTime">起床时间</label>
+                  <input id="wakeTime" type="time" value="07:00" required>
+                </div>
+              </div>
+
+              <p class="form-hint" id="recordHint">保存后会自动计算本次睡眠时长。</p>
+              <p class="form-error" id="recordError" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button id="saveRecordBtn" class="btn btn-primary" type="submit">保存记录</button>
+                <button id="cancelEditBtn" class="btn btn-ghost" type="button" hidden>取消编辑</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel recent-panel" aria-labelledby="recentTitle">
+            <div class="panel-head">
+              <h3 id="recentTitle">最近 7 天</h3>
+              <span class="panel-tag">按本地日期逐日读取</span>
+            </div>
+            <p class="panel-desc">只有 bed、wake 都存在且时长在 0.2–24 小时之间的夜晚才计入。</p>
+            <div id="recentList" class="night-list"></div>
+          </section>
+        </div>
+
+        <details class="panel history-panel" id="historyPanel">
+          <summary>
+            <span>全部历史记录</span>
+            <span class="summary-count" id="historyCount">0 条</span>
+          </summary>
+          <div id="historyList" class="history-list"></div>
+        </details>
+      </section>
+
+      <!-- 设置 -->
+      <section id="settings" class="section-block">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SETTINGS</p>
+            <h2>目标设置</h2>
+            <p class="section-desc">默认每天睡 8 小时、23:00 入睡。修改后健康值会立即重新计算。</p>
+          </div>
+        </div>
+
+        <section class="panel settings-panel">
+          <form id="settingsForm" class="settings-form" novalidate>
+            <div class="field">
+              <label for="targetHours">目标睡眠时长（小时）</label>
+              <input id="targetHours" type="number" min="1" max="23" step="0.25" value="8" inputmode="decimal" required>
+            </div>
+            <div class="field">
+              <label for="bedGoal">目标入睡时间</label>
+              <input id="bedGoal" type="time" value="23:00" required>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">保存设置</button>
+              <button id="resetSettingsBtn" class="btn btn-ghost" type="button">恢复默认</button>
+            </div>
+          </form>
+          <p class="form-hint">默认值：targetHours = 8，bedGoal = "23:00"。</p>
+          <p class="form-error" id="settingsError" role="alert" hidden></p>
+        </section>
+      </section>
+
+      <!-- 预留功能位 -->
+      <section class="section-block future-section">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">COMING NEXT</p>
+            <h2>更多功能</h2>
+            <p class="section-desc">主页已经为后续功能留好位置，之后可以继续往这里加模块。</p>
+          </div>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card feature-card-active">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"></path>
+              </svg>
+            </span>
+            <h3>睡眠与健康值</h3>
+            <p>记录入睡、起床时间，按固定的 7 天规则计算健康值。</p>
+            <span class="feature-state">已启用</span>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </span>
+            <h3>下一个功能</h3>
+            <p>后续可以在这里添加新的卡片、数据和计算规则。</p>
+            <span class="feature-state">待添加</span>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </span>
+            <h3>更多记录</h3>
+            <p>习惯、学习、运动……想加什么都可以继续扩展。</p>
+            <span class="feature-state">待添加</span>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>数据仅保存在当前浏览器 · 静态页面本身不包含你的记录</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="sleep.js"></script>
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
