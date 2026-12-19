@@ -21,7 +21,8 @@
   var DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   var TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
   var DEFAULTS = Object.freeze({ targetHours: 8, bedGoal: '23:00' });
-  var WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   function pad2(value) {
     return String(value).padStart(2, '0');
@@ -136,10 +137,10 @@
     var source = input || {};
     var targetHours = Number(source.targetHours);
     if (!Number.isFinite(targetHours) || targetHours <= 0 || targetHours >= 24) {
-      errors.push('目标睡眠时长需大于 0 且小于 24 小时');
+      errors.push('Target sleep duration must be greater than 0 and less than 24 hours.');
     }
     if (parseHHMM(source.bedGoal) === null) {
-      errors.push('目标入睡时间格式应为 HH:MM');
+      errors.push('Target bedtime must use the HH:MM format.');
     }
     return {
       ok: errors.length === 0,
@@ -281,12 +282,12 @@
   function buildRecordFromTimes(wakeDateKey, bedTime, wakeTime) {
     var wakeDate = parseLocalDate(wakeDateKey);
     if (!wakeDate) {
-      throw new Error('日期格式无效');
+      throw new Error('Invalid date format.');
     }
     var bedMinutes = parseHHMM(bedTime);
     var wakeMinutes = parseHHMM(wakeTime);
     if (bedMinutes === null || wakeMinutes === null) {
-      throw new Error('时间格式无效');
+      throw new Error('Invalid time format.');
     }
 
     var wake = new Date(
@@ -327,12 +328,12 @@
     var wholeHours = Math.floor(totalMinutes / 60);
     var minutes = totalMinutes % 60;
     if (wholeHours === 0) {
-      return minutes + ' 分钟';
+      return minutes + ' min';
     }
     if (minutes === 0) {
-      return wholeHours + ' 小时';
+      return wholeHours + ' h';
     }
-    return wholeHours + ' 小时 ' + minutes + ' 分';
+    return wholeHours + ' h ' + minutes + ' min';
   }
 
   function offsetToClock(offsetMinutes) {
@@ -348,7 +349,7 @@
     if (!date) {
       return dateKey;
     }
-    return date.getMonth() + 1 + '月' + date.getDate() + '日 ' + WEEKDAYS[date.getDay()];
+    return MONTHS[date.getMonth()] + ' ' + date.getDate() + ' ' + WEEKDAYS[date.getDay()];
   }
 
   return {

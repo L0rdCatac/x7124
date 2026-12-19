@@ -38,7 +38,7 @@
 
   async function derivePasswordHash(password) {
     if (!root.crypto || !root.crypto.subtle) {
-      throw new Error('当前浏览器不支持安全校验（Web Crypto 不可用）');
+      throw new Error('This browser does not support secure verification (Web Crypto unavailable).');
     }
     var encoder = new TextEncoder();
     var keyMaterial = await root.crypto.subtle.importKey(

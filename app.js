@@ -1,5 +1,5 @@
 /* ============================================================
-   我的空间 — application logic
+   Felix — application logic
    ============================================================ */
 (function () {
   'use strict';
@@ -21,28 +21,36 @@
   var RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   var DEFAULT_TIMES = { bed: '23:00', wake: '07:00' };
 
+  var BG_DB_NAME = 'myspace.backgrounds.v1';
+  var BG_STORE = 'images';
+  var MAX_BACKGROUNDS = 48;
+
   var state = {
     records: {},
     settings: Sleep.normalizeSettings(Sleep.DEFAULTS),
     unlocked: false,
     renderedToday: null,
     idleTimer: null,
-    toastTimer: null
+    toastTimer: null,
+    currentView: 'home',
+    backgrounds: []
   };
 
   var els = {};
 
   var IDS = [
-    'lockScreen', 'lockForm', 'passwordInput', 'togglePasswordBtn', 'unlockBtn', 'lockError',
-    'appShell', 'lockBtn', 'todayLabel', 'greeting',
-    'scoreTotal', 'scoreStatus', 'scoreDesc', 'statNights', 'statTarget', 'statBedGoal',
-    'scoreMeta', 'detailAvgDur', 'detailAvgBed', 'detailBedSd', 'detailWakeSd',
-    'durScore', 'bedScore', 'regScore', 'wakeScore',
-    'durBar', 'bedBar', 'regBar', 'wakeBar', 'scoreRing',
-    'recordTitle', 'recordModeTag', 'recordForm', 'recordDate', 'bedTime', 'wakeTime',
-    'recordHint', 'recordError', 'saveRecordBtn', 'cancelEditBtn',
+    'lockScreen', 'lockForm', 'passwordInput', 'unlockBtn', 'lockError',
+    'appShell', 'lockBtn', 'homeView', 'homeTime', 'homeGreeting',
+    'healthView', 'studyView',
+    'scoreTotal', 'scoreRing', 'durScore', 'bedScore', 'regScore', 'wakeScore',
+    'recordForm', 'recordDate', 'bedTime', 'wakeTime', 'recordError',
+    'saveRecordBtn', 'cancelEditBtn',
     'recentList', 'historyPanel', 'historyCount', 'historyList',
     'settingsForm', 'targetHours', 'bedGoal', 'resetSettingsBtn', 'settingsError',
+    'goalsPanel', 'goalsSummary',
+    'backgroundLayer', 'backgroundMosaic', 'backgroundInput', 'backgroundList',
+    'backgroundStatus', 'clearBackgroundsBtn',
+    'settingsBtn', 'settingsPanel', 'closeSettingsBtn',
     'toast'
   ];
 
@@ -82,15 +90,18 @@
     return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
   }
 
-  function formatHoursValue(hours) {
-    return String(Math.round(Number(hours) * 100) / 100);
+  function formatClock(date) {
+    return (
+      String(date.getHours()).padStart(2, '0') +
+      ':' +
+      String(date.getMinutes()).padStart(2, '0') +
+      ':' +
+      String(date.getSeconds()).padStart(2, '0')
+    );
   }
 
-  function formatMinutes(minutes) {
-    if (!Number.isFinite(minutes)) {
-      return '--';
-    }
-    return Math.round(minutes) + ' 分钟';
+  function formatHoursValue(hours) {
+    return String(Math.round(Number(hours) * 100) / 100);
   }
 
   function formatFullDateLabel(dateKey) {
@@ -98,11 +109,19 @@
     if (!date) {
       return dateKey;
     }
-    return date.getFullYear() + '年' + Sleep.formatDateLabel(dateKey);
+    return date.getFullYear() + ' · ' + Sleep.formatDateLabel(dateKey);
   }
 
   function hasOwn(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  function setError(element, message) {
+    if (!element) {
+      return;
+    }
+    element.textContent = message || '';
+    element.hidden = !message;
   }
 
   /* ---------------- Storage ---------------- */
@@ -155,7 +174,7 @@
     if (writeJson(KEYS.records, state.records)) {
       return true;
     }
-    showToast('保存失败：浏览器禁止了本地存储');
+    showToast('Could not save. Local storage is unavailable.');
     return false;
   }
 
@@ -163,11 +182,11 @@
     if (writeJson(KEYS.settings, state.settings)) {
       return true;
     }
-    showToast('保存失败：浏览器禁止了本地存储');
+    showToast('Could not save. Local storage is unavailable.');
     return false;
   }
 
-  /* ---------------- Toast / errors ---------------- */
+  /* ---------------- Toast / form messages ---------------- */
 
   function showToast(message) {
     if (!els.toast) {
@@ -182,155 +201,92 @@
   }
 
   function showRecordError(message) {
-    els.recordError.textContent = message;
-    els.recordError.hidden = false;
+    setError(els.recordError, message);
   }
 
   function hideRecordError() {
-    els.recordError.textContent = '';
-    els.recordError.hidden = true;
+    setError(els.recordError, '');
   }
 
   function showSettingsError(message) {
-    els.settingsError.textContent = message;
-    els.settingsError.hidden = false;
+    setError(els.settingsError, message);
   }
 
   function clearSettingsError() {
-    els.settingsError.textContent = '';
-    els.settingsError.hidden = true;
+    setError(els.settingsError, '');
   }
 
-  /* ---------------- Greeting ---------------- */
-
-  function updateGreeting(date) {
-    var hour = date.getHours();
-    var greeting;
-    if (hour < 5) {
-      greeting = '夜深了';
-    } else if (hour < 9) {
-      greeting = '早上好';
-    } else if (hour < 12) {
-      greeting = '上午好';
-    } else if (hour < 14) {
-      greeting = '中午好';
-    } else if (hour < 18) {
-      greeting = '下午好';
-    } else {
-      greeting = '晚上好';
-    }
-    var weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-    els.todayLabel.textContent =
-      date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日 · ' + weekdays[date.getDay()];
-    els.greeting.textContent = greeting + '，欢迎回来';
-  }
-
-  /* ---------------- Score rendering ---------------- */
-
-  function getStatus(total) {
-    if (total >= 90) {
-      return {
-        label: '非常好',
-        className: 'status-good',
-        desc: '最近 7 天的睡眠习惯很稳定，继续保持。'
-      };
-    }
-    if (total >= 80) {
-      return {
-        label: '不错',
-        className: 'status-good',
-        desc: '整体状态不错，再留意一下入睡时间和作息规律。'
-      };
-    }
-    if (total >= 65) {
-      return {
-        label: '一般',
-        className: 'status-warn',
-        desc: '还有提升空间，可以先把睡眠时长和入睡时间调整到目标附近。'
-      };
-    }
-    return {
-      label: '需要调整',
-      className: 'status-bad',
-      desc: '最近 7 天的睡眠还有明显提升空间，先从规律作息开始吧。'
-    };
-  }
-
-  function setSubScore(name, value, max) {
-    var scoreElement = els[name + 'Score'];
-    var barElement = els[name + 'Bar'];
-    if (!Number.isFinite(value)) {
-      scoreElement.textContent = '--';
-      barElement.style.width = '0%';
+  function showBackgroundMessage(message, isError) {
+    if (!els.backgroundStatus) {
       return;
     }
-    scoreElement.textContent = value.toFixed(1);
-    var percentage = Math.max(0, Math.min(100, (value / max) * 100));
-    barElement.style.width = percentage.toFixed(2) + '%';
+    els.backgroundStatus.textContent = message || '';
+    els.backgroundStatus.hidden = !message;
+    els.backgroundStatus.classList.toggle('is-error', Boolean(isError));
   }
 
-  function resetEmptyOverview() {
-    els.scoreTotal.textContent = '--';
-    els.scoreRing.style.strokeDasharray = String(RING_CIRCUMFERENCE);
-    els.scoreRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
-    els.scoreStatus.textContent = '等待记录';
-    els.scoreStatus.className = 'status-pill';
-    els.scoreDesc.textContent = '最近 7 天还没有合格的睡眠记录，添加一条后就会生成健康值。';
-    els.detailAvgDur.textContent = '--';
-    els.detailAvgBed.textContent = '--';
-    els.detailBedSd.textContent = '--';
-    els.detailWakeSd.textContent = '--';
-    els.detailWakeSd.removeAttribute('title');
-    setSubScore('dur', null, 40);
-    setSubScore('bed', null, 25);
-    setSubScore('reg', null, 20);
-    setSubScore('wake', null, 15);
-    els.scoreMeta.textContent = '按“今天 + 往前 6 天”的本地日历日计算。';
+  /* ---------------- Clock / greeting ---------------- */
+
+  function greetingForHour(hour) {
+    if (hour >= 5 && hour < 12) {
+      return 'Good morning, Felix';
+    }
+    if (hour >= 12 && hour < 17) {
+      return 'Good afternoon, Felix';
+    }
+    return 'Good evening, Felix';
   }
 
-  function renderOverview() {
+  function updateHomeClock(date) {
+    els.homeTime.textContent = formatClock(date);
+    els.homeGreeting.textContent = greetingForHour(date.getHours());
+  }
+
+  /* ---------------- View navigation ---------------- */
+
+  function showView(name) {
+    var view = name === 'health' || name === 'study' ? name : 'home';
+    state.currentView = view;
+    els.homeView.hidden = view !== 'home';
+    els.healthView.hidden = view !== 'health';
+    els.studyView.hidden = view !== 'study';
+    closeSettingsPanel();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- Health score ---------------- */
+
+  function setSubScore(name, value) {
+    var scoreElement = els[name + 'Score'];
+    if (!scoreElement) {
+      return;
+    }
+    scoreElement.textContent = Number.isFinite(value) ? value.toFixed(1) : '--';
+  }
+
+  function renderHealth() {
     var result = Sleep.calculateHealth(state.records, state.settings, new Date());
-    var settings = result.settings;
-
-    els.statNights.textContent = result.n + ' / 7';
-    els.statTarget.textContent = formatHoursValue(settings.targetHours) + ' 小时';
-    els.statBedGoal.textContent = settings.bedGoal;
 
     if (result.n === 0) {
-      resetEmptyOverview();
-      return;
-    }
-
-    var status = getStatus(result.total);
-    els.scoreTotal.textContent = String(result.total);
-    els.scoreRing.style.strokeDasharray = String(RING_CIRCUMFERENCE);
-    els.scoreRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - result.total / 100));
-    els.scoreStatus.textContent = status.label;
-    els.scoreStatus.className = 'status-pill ' + status.className;
-    els.scoreDesc.textContent = status.desc;
-
-    els.detailAvgDur.textContent = Sleep.formatDuration(result.avgDur);
-    els.detailAvgBed.textContent = Sleep.offsetToClock(result.avgBed);
-    els.detailBedSd.textContent = formatMinutes(result.bedSd);
-    els.detailWakeSd.textContent =
-      formatMinutes(result.wakeSd) + (result.weekdayWakeCount < 2 ? '（样本不足）' : '');
-    if (result.weekdayWakeCount < 2) {
-      els.detailWakeSd.title = '周一至周五的起床记录不足 2 条时，按算法 wakeSd = 0。';
+      els.scoreTotal.textContent = '--';
+      els.scoreRing.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+      els.scoreRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+      setSubScore('dur', null);
+      setSubScore('bed', null);
+      setSubScore('reg', null);
+      setSubScore('wake', null);
     } else {
-      els.detailWakeSd.removeAttribute('title');
+      els.scoreTotal.textContent = String(result.total);
+      els.scoreRing.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+      els.scoreRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - result.total / 100));
+      setSubScore('dur', result.durScore);
+      setSubScore('bed', result.bedScore);
+      setSubScore('reg', result.regScore);
+      setSubScore('wake', result.wakeScore);
     }
 
-    setSubScore('dur', result.durScore, 40);
-    setSubScore('bed', result.bedScore, 25);
-    setSubScore('reg', result.regScore, 20);
-    setSubScore('wake', result.wakeScore, 15);
-
-    els.scoreMeta.textContent =
-      '按“今天 + 往前 6 天”计算 · 有效夜晚 ' +
-      result.n +
-      ' 个 · 可信度 ' +
-      Math.round(result.conf * 100) +
-      '%';
+    els.goalsSummary.textContent =
+      formatHoursValue(state.settings.targetHours) + ' h · ' + state.settings.bedGoal;
   }
 
   /* ---------------- Record lists ---------------- */
@@ -354,47 +310,41 @@
     var dateHtml = '<div class="night-date">' + escapeHtml(dateLabel) + relative + '</div>';
     var dateAttribute = escapeHtml(dateKey);
     var timesHtml;
-    var statusHtml;
+    var statusHtml = '';
     var actionsHtml;
 
     var editAction =
-      '<button class="icon-btn" type="button" data-action="edit" data-date="' +
+      '<button class="row-action" type="button" data-action="edit" data-date="' +
       dateAttribute +
-      '">编辑</button>';
+      '">Edit</button>';
     var deleteAction =
-      '<button class="icon-btn danger" type="button" data-action="delete" data-date="' +
+      '<button class="row-action danger" type="button" data-action="delete" data-date="' +
       dateAttribute +
-      '">删除</button>';
+      '">Delete</button>';
 
     if (!entry.record) {
-      timesHtml = '<div class="night-times">还没有记录</div>';
-      statusHtml = '<span class="night-status status-empty">未记录</span>';
+      timesHtml = '<div class="night-times night-empty">—</div>';
       actionsHtml =
-        '<button class="icon-btn" type="button" data-action="new" data-date="' +
+        '<button class="row-action" type="button" data-action="new" data-date="' +
         dateAttribute +
-        '">记录</button>';
+        '">Log</button>';
     } else if (!entry.valid) {
       var hasTimes =
         entry.bed instanceof Date &&
         !Number.isNaN(entry.bed.getTime()) &&
         entry.wake instanceof Date &&
         !Number.isNaN(entry.wake.getTime());
-      var durationText = Number.isFinite(entry.duration)
-        ? Sleep.formatDuration(entry.duration)
-        : '无效';
       if (hasTimes) {
         timesHtml =
           '<div class="night-times">' +
           formatTime(entry.bed) +
           ' <span class="arrow">→</span> ' +
           formatTime(entry.wake) +
-          '<span class="night-duration">' +
-          durationText +
-          '</span></div>';
+          '</div>';
       } else {
-        timesHtml = '<div class="night-times">记录数据不完整</div>';
+        timesHtml = '<div class="night-times night-empty">—</div>';
       }
-      statusHtml = '<span class="night-status status-invalid">不计入</span>';
+      statusHtml = '<span class="night-status status-invalid">Invalid</span>';
       actionsHtml = editAction + deleteAction;
     } else {
       timesHtml =
@@ -405,7 +355,6 @@
         '<span class="night-duration">' +
         Sleep.formatDuration(entry.duration) +
         '</span></div>';
-      statusHtml = '<span class="night-status status-valid">计入</span>';
       actionsHtml = editAction + deleteAction;
     }
 
@@ -436,7 +385,7 @@
     });
 
     if (entries.length === 0) {
-      els.recentList.innerHTML = '<div class="empty-state">最近 7 天没有可显示的数据。</div>';
+      els.recentList.innerHTML = '<div class="empty-state">No data</div>';
       return;
     }
 
@@ -444,9 +393,9 @@
       .map(function (entry, index) {
         var options = {};
         if (index === 0) {
-          options.relativeLabel = '今天';
+          options.relativeLabel = 'Today';
         } else if (index === 1) {
-          options.relativeLabel = '昨天';
+          options.relativeLabel = 'Yesterday';
         }
         return buildNightRow(entry, options);
       })
@@ -461,10 +410,10 @@
       .sort()
       .reverse();
 
-    els.historyCount.textContent = keys.length + ' 条';
+    els.historyCount.textContent = String(keys.length);
 
     if (keys.length === 0) {
-      els.historyList.innerHTML = '<div class="empty-state">还没有任何睡眠记录。</div>';
+      els.historyList.innerHTML = '<div class="empty-state">No records</div>';
       return;
     }
 
@@ -494,49 +443,16 @@
     }
   }
 
-  function setRecordHint(message, className) {
-    els.recordHint.textContent = message;
-    els.recordHint.className = 'form-hint' + (className ? ' ' + className : '');
-  }
-
-  function updateRecordPreview() {
-    var date = els.recordDate.value;
-    var bedTime = els.bedTime.value;
-    var wakeTime = els.wakeTime.value;
-
-    if (!date || !bedTime || !wakeTime) {
-      setRecordHint('请选择日期和入睡/起床时间。', '');
-      return;
-    }
-
-    try {
-      var built = Sleep.buildRecordFromTimes(date, bedTime, wakeTime);
-      var info = Sleep.getNightInfo(built.record);
-      if (info.valid) {
-        setRecordHint(
-          '本次睡眠：' + Sleep.formatDuration(info.duration) + '，符合计入条件。',
-          'is-ok'
-        );
-      } else {
-        setRecordHint(
-          '本次睡眠 ' +
-            Sleep.formatDuration(built.durationHours) +
-            '，需大于 0.2 小时且小于 24 小时才会计入。',
-          'is-error'
-        );
-      }
-    } catch (error) {
-      setRecordHint('请检查日期和时间格式。', 'is-error');
-    }
+  function setDefaultRecordTimes() {
+    els.bedTime.value = DEFAULT_TIMES.bed;
+    els.wakeTime.value = DEFAULT_TIMES.wake;
   }
 
   function updateRecordFormState() {
     var date = els.recordDate.value;
     var hasRecord = Boolean(date) && hasOwn(state.records, date);
-    els.recordModeTag.textContent = hasRecord ? '编辑记录' : '新记录';
-    els.saveRecordBtn.textContent = hasRecord ? '更新记录' : '保存记录';
+    els.saveRecordBtn.textContent = hasRecord ? 'Update' : 'Save';
     els.cancelEditBtn.hidden = !hasRecord;
-    updateRecordPreview();
   }
 
   function focusRecordForm() {
@@ -559,8 +475,7 @@
     if (hasOwn(state.records, dateKey)) {
       applyRecordToInputs(state.records[dateKey]);
     } else {
-      els.bedTime.value = DEFAULT_TIMES.bed;
-      els.wakeTime.value = DEFAULT_TIMES.wake;
+      setDefaultRecordTimes();
     }
     hideRecordError();
     updateRecordFormState();
@@ -584,8 +499,7 @@
     if (hasOwn(state.records, today)) {
       applyRecordToInputs(state.records[today]);
     } else {
-      els.bedTime.value = DEFAULT_TIMES.bed;
-      els.wakeTime.value = DEFAULT_TIMES.wake;
+      setDefaultRecordTimes();
     }
     hideRecordError();
     updateRecordFormState();
@@ -599,14 +513,11 @@
     }
     if (hasOwn(state.records, date)) {
       applyRecordToInputs(state.records[date]);
+    } else {
+      setDefaultRecordTimes();
     }
     hideRecordError();
     updateRecordFormState();
-  }
-
-  function handleRecordInputChange() {
-    hideRecordError();
-    updateRecordPreview();
   }
 
   function handleRecordSubmit(event) {
@@ -615,15 +526,15 @@
 
     var date = els.recordDate.value;
     if (!Sleep.parseLocalDate(date)) {
-      showRecordError('请选择有效的日期。');
+      showRecordError('Choose a valid date.');
       return;
     }
     if (date > currentTodayKey()) {
-      showRecordError('不能记录未来的日期，请选择今天或更早的日期。');
+      showRecordError('Future dates are not allowed.');
       return;
     }
     if (!els.bedTime.value || !els.wakeTime.value) {
-      showRecordError('请填写入睡时间和起床时间。');
+      showRecordError('Enter both bed and wake times.');
       return;
     }
 
@@ -631,13 +542,13 @@
     try {
       built = Sleep.buildRecordFromTimes(date, els.bedTime.value, els.wakeTime.value);
     } catch (error) {
-      showRecordError(error && error.message ? error.message : '日期或时间格式无效。');
+      showRecordError(error && error.message ? error.message : 'Invalid date or time.');
       return;
     }
 
     var info = Sleep.getNightInfo(built.record);
     if (!info.valid) {
-      showRecordError('睡眠时长需大于 0.2 小时且小于 24 小时，请检查入睡和起床时间。');
+      showRecordError('Sleep duration must be longer than 0.2 hours and shorter than 24 hours.');
       return;
     }
 
@@ -655,7 +566,7 @@
     }
 
     renderAll();
-    showToast((existed ? '已更新 ' : '已保存 ') + Sleep.formatDateLabel(date) + ' 的睡眠记录');
+    showToast((existed ? 'Updated ' : 'Saved ') + Sleep.formatDateLabel(date));
   }
 
   function deleteRecord(dateKey) {
@@ -663,7 +574,7 @@
       return;
     }
     var label = Sleep.formatDateLabel(dateKey);
-    if (!window.confirm('确定删除 ' + label + ' 的睡眠记录吗？')) {
+    if (!window.confirm('Remove the sleep record for ' + label + '?')) {
       return;
     }
 
@@ -676,7 +587,7 @@
     }
 
     renderAll();
-    showToast('已删除 ' + label + ' 的睡眠记录');
+    showToast('Removed ' + label);
   }
 
   function handleListClick(event) {
@@ -703,7 +614,7 @@
     }
   }
 
-  /* ---------------- Settings ---------------- */
+  /* ---------------- Goals ---------------- */
 
   function handleSettingsSubmit(event) {
     event.preventDefault();
@@ -715,7 +626,7 @@
     });
 
     if (!validation.ok) {
-      showSettingsError(validation.errors.join('；'));
+      showSettingsError(validation.errors.join(' '));
       return;
     }
 
@@ -732,8 +643,8 @@
 
     els.targetHours.value = formatHoursValue(state.settings.targetHours);
     els.bedGoal.value = state.settings.bedGoal;
-    renderOverview();
-    showToast('目标设置已保存');
+    renderAll();
+    showToast('Goals saved');
   }
 
   function resetSettingsDefaults() {
@@ -748,8 +659,436 @@
     els.targetHours.value = formatHoursValue(state.settings.targetHours);
     els.bedGoal.value = state.settings.bedGoal;
     clearSettingsError();
-    renderOverview();
-    showToast('已恢复默认设置');
+    renderAll();
+    showToast('Goals reset');
+  }
+
+  /* ---------------- Background images ---------------- */
+
+  function openBackgroundDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) {
+        reject(new Error('Background storage is unavailable.'));
+        return;
+      }
+      var request = window.indexedDB.open(BG_DB_NAME, 1);
+      request.onupgradeneeded = function () {
+        var db = request.result;
+        if (!db.objectStoreNames.contains(BG_STORE)) {
+          db.createObjectStore(BG_STORE, { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = function () {
+        resolve(request.result);
+      };
+      request.onerror = function () {
+        reject(request.error || new Error('Could not open background storage.'));
+      };
+    });
+  }
+
+  function loadBackgroundRecords() {
+    return openBackgroundDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(BG_STORE, 'readonly');
+        var request = tx.objectStore(BG_STORE).getAll();
+        request.onsuccess = function () {
+          resolve(request.result || []);
+        };
+        request.onerror = function () {
+          reject(request.error || new Error('Could not load backgrounds.'));
+        };
+        tx.oncomplete = function () {
+          db.close();
+        };
+        tx.onerror = function () {
+          db.close();
+          reject(tx.error || new Error('Could not load backgrounds.'));
+        };
+        tx.onabort = function () {
+          db.close();
+          reject(tx.error || new Error('Could not load backgrounds.'));
+        };
+      });
+    });
+  }
+
+  function putBackgroundRecord(record) {
+    return openBackgroundDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(BG_STORE, 'readwrite');
+        tx.objectStore(BG_STORE).put(record);
+        tx.oncomplete = function () {
+          db.close();
+          resolve();
+        };
+        tx.onerror = function () {
+          db.close();
+          reject(tx.error || new Error('Could not save background.'));
+        };
+        tx.onabort = function () {
+          db.close();
+          reject(tx.error || new Error('Could not save background.'));
+        };
+      });
+    });
+  }
+
+  function deleteBackgroundRecord(id) {
+    return openBackgroundDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(BG_STORE, 'readwrite');
+        tx.objectStore(BG_STORE).delete(id);
+        tx.oncomplete = function () {
+          db.close();
+          resolve();
+        };
+        tx.onerror = function () {
+          db.close();
+          reject(tx.error || new Error('Could not remove background.'));
+        };
+        tx.onabort = function () {
+          db.close();
+          reject(tx.error || new Error('Could not remove background.'));
+        };
+      });
+    });
+  }
+
+  function clearBackgroundRecords() {
+    return openBackgroundDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(BG_STORE, 'readwrite');
+        tx.objectStore(BG_STORE).clear();
+        tx.oncomplete = function () {
+          db.close();
+          resolve();
+        };
+        tx.onerror = function () {
+          db.close();
+          reject(tx.error || new Error('Could not clear backgrounds.'));
+        };
+        tx.onabort = function () {
+          db.close();
+          reject(tx.error || new Error('Could not clear backgrounds.'));
+        };
+      });
+    });
+  }
+
+  function releaseBackgroundUrls() {
+    state.backgrounds.forEach(function (item) {
+      if (item.url) {
+        URL.revokeObjectURL(item.url);
+      }
+    });
+  }
+
+  function refreshBackgrounds() {
+    return loadBackgroundRecords()
+      .then(function (records) {
+        releaseBackgroundUrls();
+        state.backgrounds = records
+          .filter(function (record) {
+            return record && record.blob instanceof Blob;
+          })
+          .sort(function (a, b) {
+            return (a.createdAt || 0) - (b.createdAt || 0);
+          })
+          .map(function (record) {
+            return {
+              id: record.id,
+              name: record.name,
+              createdAt: record.createdAt,
+              blob: record.blob,
+              url: URL.createObjectURL(record.blob)
+            };
+          });
+        renderBackgrounds();
+      })
+      .catch(function (error) {
+        showBackgroundMessage(
+          error && error.message ? error.message : 'Background storage is unavailable.',
+          true
+        );
+        renderBackgrounds();
+      });
+  }
+
+  function buildMosaic(count) {
+    if (count <= 0) {
+      return [];
+    }
+    var leaves = [{ x: 0, y: 0, w: 100, h: 100 }];
+    var splitCount = 0;
+
+    while (leaves.length < count) {
+      var index = 0;
+      var largestArea = -1;
+      for (var i = 0; i < leaves.length; i += 1) {
+        var area = leaves[i].w * leaves[i].h;
+        if (area > largestArea + 1e-9) {
+          largestArea = area;
+          index = i;
+        }
+      }
+
+      var leaf = leaves[index];
+      var ratio = splitCount % 2 === 0 ? 0.46 : 0.54;
+      splitCount += 1;
+
+      if (leaf.w >= leaf.h) {
+        var leftWidth = leaf.w * ratio;
+        leaves.splice(
+          index,
+          1,
+          { x: leaf.x, y: leaf.y, w: leftWidth, h: leaf.h },
+          { x: leaf.x + leftWidth, y: leaf.y, w: leaf.w - leftWidth, h: leaf.h }
+        );
+      } else {
+        var topHeight = leaf.h * ratio;
+        leaves.splice(
+          index,
+          1,
+          { x: leaf.x, y: leaf.y, w: leaf.w, h: topHeight },
+          { x: leaf.x, y: leaf.y + topHeight, w: leaf.w, h: leaf.h - topHeight }
+        );
+      }
+    }
+
+    leaves.sort(function (a, b) {
+      return b.w * b.h - a.w * a.h;
+    });
+    return leaves;
+  }
+
+  function mosaicValue(value) {
+    return Math.round(value * 10000) / 10000 + '%';
+  }
+
+  function renderBackgrounds() {
+    if (!els.backgroundMosaic) {
+      return;
+    }
+
+    if (state.backgrounds.length === 0) {
+      els.backgroundMosaic.innerHTML = '';
+      document.body.classList.remove('has-background');
+    } else {
+      var leaves = buildMosaic(state.backgrounds.length);
+      els.backgroundMosaic.innerHTML = state.backgrounds
+        .map(function (item, index) {
+          var leaf = leaves[index];
+          return (
+            '<figure class="bg-tile" style="left:' +
+            mosaicValue(leaf.x) +
+            ';top:' +
+            mosaicValue(leaf.y) +
+            ';width:' +
+            mosaicValue(leaf.w) +
+            ';height:' +
+            mosaicValue(leaf.h) +
+            '"><img src="' +
+            escapeHtml(item.url) +
+            '" alt="" draggable="false"></figure>'
+          );
+        })
+        .join('');
+      document.body.classList.add('has-background');
+    }
+
+    renderBackgroundList();
+  }
+
+  function renderBackgroundList() {
+    if (!els.backgroundList) {
+      return;
+    }
+    els.backgroundList.innerHTML = '';
+
+    if (state.backgrounds.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'background-empty';
+      empty.textContent = 'No images';
+      els.backgroundList.appendChild(empty);
+    } else {
+      state.backgrounds.forEach(function (item) {
+        var thumb = document.createElement('div');
+        thumb.className = 'background-item';
+
+        var image = document.createElement('img');
+        image.src = item.url;
+        image.alt = '';
+
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'background-remove';
+        remove.setAttribute('data-remove', item.id);
+        remove.setAttribute('aria-label', 'Remove image');
+        remove.textContent = '×';
+
+        thumb.appendChild(image);
+        thumb.appendChild(remove);
+        els.backgroundList.appendChild(thumb);
+      });
+    }
+
+    els.clearBackgroundsBtn.hidden = state.backgrounds.length === 0;
+  }
+
+  function handleBackgroundUpload(event) {
+    var input = event.target;
+    var allFiles = Array.prototype.slice.call(input.files || []);
+    input.value = '';
+
+    var files = allFiles.filter(function (file) {
+      return file && typeof file.type === 'string' && file.type.indexOf('image/') === 0;
+    });
+
+    if (files.length === 0) {
+      showBackgroundMessage('Only image files can be added.', true);
+      return;
+    }
+
+    var available = MAX_BACKGROUNDS - state.backgrounds.length;
+    if (available <= 0) {
+      showBackgroundMessage('Up to ' + MAX_BACKGROUNDS + ' images are supported.', true);
+      return;
+    }
+
+    var skipped = 0;
+    if (files.length > available) {
+      skipped = files.length - available;
+      files = files.slice(0, available);
+    }
+
+    var baseTime = Date.now();
+    var failed = 0;
+
+    Promise.all(
+      files.map(function (file, index) {
+        var record = {
+          id: 'bg-' + baseTime + '-' + index + '-' + Math.random().toString(36).slice(2, 8),
+          name: file.name || 'image',
+          blob: file,
+          createdAt: baseTime + index
+        };
+        return putBackgroundRecord(record).catch(function () {
+          failed += 1;
+        });
+      })
+    )
+      .then(function () {
+        return refreshBackgrounds();
+      })
+      .then(function () {
+        if (failed > 0 || skipped > 0) {
+          var notes = [];
+          if (failed > 0) {
+            notes.push(failed + ' image' + (failed === 1 ? '' : 's') + ' could not be added.');
+          }
+          if (skipped > 0) {
+            notes.push('Up to ' + MAX_BACKGROUNDS + ' images are supported.');
+          }
+          showBackgroundMessage(notes.join(' '), true);
+        } else {
+          showBackgroundMessage('');
+          showToast(files.length === 1 ? 'Background added' : 'Backgrounds added');
+        }
+      })
+      .catch(function (error) {
+        showBackgroundMessage(
+          error && error.message ? error.message : 'Could not add images.',
+          true
+        );
+      });
+  }
+
+  function handleBackgroundListClick(event) {
+    var target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    var button = target.closest('button[data-remove]');
+    if (!button) {
+      return;
+    }
+    var id = button.getAttribute('data-remove');
+    if (!id) {
+      return;
+    }
+    deleteBackgroundRecord(id)
+      .then(function () {
+        return refreshBackgrounds();
+      })
+      .then(function () {
+        showToast('Background removed');
+      })
+      .catch(function (error) {
+        showBackgroundMessage(
+          error && error.message ? error.message : 'Could not remove background.',
+          true
+        );
+      });
+  }
+
+  function handleClearBackgrounds() {
+    if (state.backgrounds.length === 0) {
+      return;
+    }
+    if (!window.confirm('Remove all background images?')) {
+      return;
+    }
+    clearBackgroundRecords()
+      .then(function () {
+        return refreshBackgrounds();
+      })
+      .then(function () {
+        showToast('Backgrounds cleared');
+      })
+      .catch(function (error) {
+        showBackgroundMessage(
+          error && error.message ? error.message : 'Could not clear backgrounds.',
+          true
+        );
+      });
+  }
+
+  /* ---------------- Settings panel ---------------- */
+
+  function openSettingsPanel() {
+    els.settingsPanel.hidden = false;
+    els.settingsBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeSettingsPanel() {
+    if (!els.settingsPanel) {
+      return;
+    }
+    els.settingsPanel.hidden = true;
+    els.settingsBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleSettingsPanel() {
+    if (els.settingsPanel.hidden) {
+      openSettingsPanel();
+    } else {
+      closeSettingsPanel();
+    }
+  }
+
+  function handleDocumentClick(event) {
+    if (els.settingsPanel.hidden) {
+      return;
+    }
+    var target = event.target;
+    if (!(target instanceof Node)) {
+      return;
+    }
+    if (els.settingsPanel.contains(target) || els.settingsBtn.contains(target)) {
+      return;
+    }
+    closeSettingsPanel();
   }
 
   /* ---------------- Rendering all ---------------- */
@@ -757,8 +1096,8 @@
   function renderAll() {
     state.renderedToday = currentTodayKey();
     els.recordDate.max = state.renderedToday;
-    updateGreeting(new Date());
-    renderOverview();
+    updateHomeClock(new Date());
+    renderHealth();
     renderRecent();
     renderHistory();
     updateRecordFormState();
@@ -777,12 +1116,9 @@
     clearSettingsError();
 
     if (hasOwn(state.records, today)) {
-      els.bedTime.value = DEFAULT_TIMES.bed;
-      els.wakeTime.value = DEFAULT_TIMES.wake;
       applyRecordToInputs(state.records[today]);
     } else {
-      els.bedTime.value = DEFAULT_TIMES.bed;
-      els.wakeTime.value = DEFAULT_TIMES.wake;
+      setDefaultRecordTimes();
     }
 
     renderAll();
@@ -800,8 +1136,6 @@
   function resetPasswordField() {
     els.passwordInput.type = 'password';
     els.passwordInput.value = '';
-    els.togglePasswordBtn.textContent = '显示';
-    els.togglePasswordBtn.setAttribute('aria-label', '显示密码');
   }
 
   function shakeLockForm() {
@@ -810,12 +1144,18 @@
     els.lockForm.classList.add('shake');
   }
 
+  function setLockError(message) {
+    setError(els.lockError, message);
+  }
+
   function showLock(message) {
     state.unlocked = false;
     window.clearTimeout(state.idleTimer);
     els.appShell.hidden = true;
     els.lockScreen.hidden = false;
-    els.lockError.textContent = message || '';
+    closeSettingsPanel();
+    showView('home');
+    setLockError(message || '');
     resetPasswordField();
     els.passwordInput.focus();
   }
@@ -825,6 +1165,7 @@
     els.appShell.hidden = false;
     state.unlocked = true;
     resetPasswordField();
+    showView('home');
     resetIdleTimer();
   }
 
@@ -842,19 +1183,19 @@
 
     var password = els.passwordInput.value;
     if (!password) {
-      els.lockError.textContent = '请输入访问密码。';
+      setLockError('Enter password.');
       els.passwordInput.focus();
       return;
     }
 
-    els.lockError.textContent = '';
+    setLockError('');
     setUnlocking(true);
 
     try {
       var valid = await Auth.verifyPassword(password);
       if (!valid) {
-        await delay(350);
-        els.lockError.textContent = '密码不正确，请再试一次。';
+        await delay(300);
+        setLockError('Incorrect password.');
         shakeLockForm();
         els.passwordInput.focus();
         els.passwordInput.select();
@@ -865,8 +1206,7 @@
       showApp();
       initDashboard();
     } catch (error) {
-      els.lockError.textContent =
-        error && error.message ? error.message : '解锁失败，请重试。';
+      setLockError(error && error.message ? error.message : 'Unlock failed. Try again.');
     } finally {
       setUnlocking(false);
       if (state.unlocked) {
@@ -875,15 +1215,7 @@
     }
   }
 
-  function togglePasswordVisibility() {
-    var showing = els.passwordInput.type === 'text';
-    els.passwordInput.type = showing ? 'password' : 'text';
-    els.togglePasswordBtn.textContent = showing ? '显示' : '隐藏';
-    els.togglePasswordBtn.setAttribute('aria-label', showing ? '显示密码' : '隐藏密码');
-    els.passwordInput.focus();
-  }
-
-  /* ---------------- Idle auto-lock / date rollover ---------------- */
+  /* ---------------- Idle auto-lock / clock ---------------- */
 
   function resetIdleTimer() {
     if (!state.unlocked) {
@@ -892,16 +1224,30 @@
     window.clearTimeout(state.idleTimer);
     state.idleTimer = window.setTimeout(function () {
       if (state.unlocked) {
-        lockApp('长时间未操作，已自动锁定。');
+        lockApp('Locked after inactivity.');
       }
     }, IDLE_LOCK_MS);
   }
 
   function handleVisibilityChange() {
-    if (document.hidden || !state.unlocked) {
+    if (document.hidden) {
       return;
     }
+    if (!state.unlocked) {
+      return;
+    }
+    updateHomeClock(new Date());
     resetIdleTimer();
+    if (currentTodayKey() !== state.renderedToday) {
+      renderAll();
+    }
+  }
+
+  function tick() {
+    if (!state.unlocked || document.hidden) {
+      return;
+    }
+    updateHomeClock(new Date());
     if (currentTodayKey() !== state.renderedToday) {
       renderAll();
     }
@@ -912,16 +1258,25 @@
   function bindEvents() {
     els.lockForm.addEventListener('submit', handleUnlock);
     els.passwordInput.addEventListener('input', function () {
-      els.lockError.textContent = '';
+      setLockError('');
     });
-    els.togglePasswordBtn.addEventListener('click', togglePasswordVisibility);
     els.lockBtn.addEventListener('click', function () {
       lockApp('');
     });
 
+    document.querySelectorAll('[data-view]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        showView(button.getAttribute('data-view'));
+      });
+    });
+
+    els.settingsBtn.addEventListener('click', toggleSettingsPanel);
+    els.closeSettingsBtn.addEventListener('click', closeSettingsPanel);
+    els.backgroundInput.addEventListener('change', handleBackgroundUpload);
+    els.backgroundList.addEventListener('click', handleBackgroundListClick);
+    els.clearBackgroundsBtn.addEventListener('click', handleClearBackgrounds);
+
     els.recordDate.addEventListener('change', handleRecordDateChange);
-    els.bedTime.addEventListener('input', handleRecordInputChange);
-    els.wakeTime.addEventListener('input', handleRecordInputChange);
     els.recordForm.addEventListener('submit', handleRecordSubmit);
     els.cancelEditBtn.addEventListener('click', resetFormToToday);
 
@@ -933,6 +1288,12 @@
     els.targetHours.addEventListener('input', clearSettingsError);
     els.bedGoal.addEventListener('input', clearSettingsError);
 
+    document.addEventListener('click', handleDocumentClick);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !els.settingsPanel.hidden) {
+        closeSettingsPanel();
+      }
+    });
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     ['pointerdown', 'keydown', 'touchstart'].forEach(function (eventName) {
@@ -948,15 +1309,24 @@
     });
   }
 
+  /* ---------------- Init ---------------- */
+
   function init() {
     cacheElements();
     bindEvents();
 
     var now = new Date();
-    updateGreeting(now);
+    updateHomeClock(now);
     var today = Sleep.formatLocalDate(now);
     els.recordDate.max = today;
     els.recordDate.value = today;
+    setDefaultRecordTimes();
+    setError(els.lockError, '');
+    setError(els.recordError, '');
+    setError(els.settingsError, '');
+    showBackgroundMessage('');
+
+    refreshBackgrounds();
 
     if (Auth.isUnlocked()) {
       showApp();
@@ -965,14 +1335,7 @@
       showLock('');
     }
 
-    window.setInterval(function () {
-      if (!state.unlocked || document.hidden) {
-        return;
-      }
-      if (currentTodayKey() !== state.renderedToday) {
-        renderAll();
-      }
-    }, 60000);
+    window.setInterval(tick, 1000);
   }
 
   if (document.readyState === 'loading') {
