@@ -118,157 +118,12 @@ button {
   background: transparent;
 }
 
-/* ---------------- Lock screen ---------------- */
-
-.lock-screen {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 24px;
-}
-
-.lock-form {
-  width: min(320px, 100%);
-}
-
-.password-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 2px 6px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.42);
-  transition:
-    border-color 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.password-field:focus-within {
-  border-color: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 18px 50px -24px rgba(147, 197, 253, 0.55);
-}
-
-.password-field input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  padding: 10px 4px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 1.05rem;
-  letter-spacing: 0.02em;
-}
-
-.password-field input::placeholder {
-  color: rgba(238, 244, 255, 0.56);
-  letter-spacing: 0.01em;
-}
-
-.lock-submit {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #edf5ff;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    transform 0.2s ease;
-}
-
-.lock-submit:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.lock-submit:active {
-  transform: scale(0.94);
-}
-
-.lock-submit:focus-visible {
-  outline: 2px solid rgba(186, 230, 253, 0.75);
-  outline-offset: 2px;
-}
-
-.lock-submit .spinner {
-  display: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
-.lock-submit.is-loading .lock-submit-icon {
-  display: none;
-}
-
-.lock-submit.is-loading .spinner {
-  display: block;
-}
-
-.lock-error {
-  margin: 12px 0 0;
-  color: #fecdd3;
-  font-size: 0.85rem;
-  text-align: center;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4);
-}
-
-.lock-form.shake {
-  animation: shake 0.35s ease;
-}
-
 /* ---------------- App shell / views ---------------- */
 
 .app-shell {
   position: relative;
   z-index: 2;
   min-height: 100vh;
-}
-
-.corner-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(18, 28, 52, 0.44);
-  color: #e8f2ff;
-  cursor: pointer;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition:
-    background 0.2s ease,
-    transform 0.2s ease;
-}
-
-.corner-icon:hover {
-  background: rgba(36, 52, 88, 0.62);
-  transform: translateY(-1px);
-}
-
-.corner-icon:focus-visible {
-  outline: 2px solid rgba(186, 230, 253, 0.75);
-  outline-offset: 2px;
-}
-
-.lock-corner {
-  position: fixed;
-  top: 20px;
-  left: 20px;
-  z-index: 20;
 }
 
 .views {
@@ -1251,27 +1106,6 @@ button {
 
 .game-result-value-delay {
   font-size: clamp(1.25rem, 3vw, 2.1rem);
-}
-
-/* ---------------- Animations ---------------- */
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-6px);
-  }
-  75% {
-    transform: translateX(6px);
-  }
 }
 
 /* ---------------- Responsive ---------------- */

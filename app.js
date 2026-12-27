@@ -5,9 +5,8 @@
   'use strict';
 
   var Sleep = window.SleepScore;
-  var Auth = window.SleepAuth;
 
-  if (!Sleep || !Auth) {
+  if (!Sleep) {
     return;
   }
 
@@ -16,7 +15,6 @@
     settings: 'myspace.sleep.settings.v1'
   };
 
-  var IDLE_LOCK_MS = 30 * 60 * 1000;
   var RING_RADIUS = 76;
   var RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   var DEFAULT_TIMES = { bed: '23:00', wake: '07:00' };
@@ -28,9 +26,7 @@
   var state = {
     records: {},
     settings: Sleep.normalizeSettings(Sleep.DEFAULTS),
-    unlocked: false,
     renderedToday: null,
-    idleTimer: null,
     toastTimer: null,
     currentView: 'home',
     backgrounds: []
@@ -39,8 +35,7 @@
   var els = {};
 
   var IDS = [
-    'lockScreen', 'lockForm', 'passwordInput', 'unlockBtn', 'lockError',
-    'appShell', 'lockBtn', 'homeView', 'homeTime', 'homeGreeting',
+    'appShell', 'homeView', 'homeTime', 'homeGreeting',
     'healthView', 'studyView', 'gameView',
     'scoreTotal', 'scoreRing', 'durScore', 'bedScore', 'regScore', 'wakeScore',
     'recordForm', 'recordDate', 'bedTime', 'wakeTime', 'recordError',
@@ -71,12 +66,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  function delay(ms) {
-    return new Promise(function (resolve) {
-      window.setTimeout(resolve, ms);
-    });
   }
 
   function currentTodayKey() {
@@ -1130,129 +1119,29 @@
     }
 
     renderAll();
-    resetIdleTimer();
   }
 
-  /* ---------------- Lock / unlock ---------------- */
-
-  function setUnlocking(loading) {
-    els.unlockBtn.classList.toggle('is-loading', loading);
-    els.unlockBtn.disabled = loading;
-    els.passwordInput.disabled = loading;
-  }
-
-  function resetPasswordField() {
-    els.passwordInput.type = 'password';
-    els.passwordInput.value = '';
-  }
-
-  function shakeLockForm() {
-    els.lockForm.classList.remove('shake');
-    void els.lockForm.offsetWidth;
-    els.lockForm.classList.add('shake');
-  }
-
-  function setLockError(message) {
-    setError(els.lockError, message);
-  }
-
-  function showLock(message) {
-    state.unlocked = false;
-    window.clearTimeout(state.idleTimer);
-    els.appShell.hidden = true;
-    els.lockScreen.hidden = false;
-    closeSettingsPanel();
-    showView('home');
-    setLockError(message || '');
-    resetPasswordField();
-    els.passwordInput.focus();
-  }
+  /* ---------------- App show ---------------- */
 
   function showApp() {
-    els.lockScreen.hidden = true;
     els.appShell.hidden = false;
-    state.unlocked = true;
-    resetPasswordField();
     showView('home');
-    resetIdleTimer();
   }
 
-  function lockApp(message) {
-    Auth.lockSession();
-    showLock(message || '');
-  }
-
-  async function handleUnlock(event) {
-    event.preventDefault();
-
-    if (els.unlockBtn.classList.contains('is-loading')) {
-      return;
-    }
-
-    var password = els.passwordInput.value;
-    if (!password) {
-      setLockError('Enter password.');
-      els.passwordInput.focus();
-      return;
-    }
-
-    setLockError('');
-    setUnlocking(true);
-
-    try {
-      var valid = await Auth.verifyPassword(password);
-      if (!valid) {
-        await delay(300);
-        setLockError('Incorrect password.');
-        shakeLockForm();
-        els.passwordInput.focus();
-        els.passwordInput.select();
-        return;
-      }
-
-      Auth.unlockSession();
-      showApp();
-      initDashboard();
-    } catch (error) {
-      setLockError(error && error.message ? error.message : 'Unlock failed. Try again.');
-    } finally {
-      setUnlocking(false);
-      if (state.unlocked) {
-        resetPasswordField();
-      }
-    }
-  }
-
-  /* ---------------- Idle auto-lock / clock ---------------- */
-
-  function resetIdleTimer() {
-    if (!state.unlocked) {
-      return;
-    }
-    window.clearTimeout(state.idleTimer);
-    state.idleTimer = window.setTimeout(function () {
-      if (state.unlocked) {
-        lockApp('Locked after inactivity.');
-      }
-    }, IDLE_LOCK_MS);
-  }
+  /* ---------------- Clock ---------------- */
 
   function handleVisibilityChange() {
     if (document.hidden) {
       return;
     }
-    if (!state.unlocked) {
-      return;
-    }
     updateHomeClock(new Date());
-    resetIdleTimer();
     if (currentTodayKey() !== state.renderedToday) {
       renderAll();
     }
   }
 
   function tick() {
-    if (!state.unlocked || document.hidden) {
+    if (document.hidden) {
       return;
     }
     updateHomeClock(new Date());
@@ -1264,14 +1153,6 @@
   /* ---------------- Event binding ---------------- */
 
   function bindEvents() {
-    els.lockForm.addEventListener('submit', handleUnlock);
-    els.passwordInput.addEventListener('input', function () {
-      setLockError('');
-    });
-    els.lockBtn.addEventListener('click', function () {
-      lockApp('');
-    });
-
     document.querySelectorAll('[data-view]').forEach(function (button) {
       button.addEventListener('click', function () {
         showView(button.getAttribute('data-view'));
@@ -1303,18 +1184,6 @@
       }
     });
     document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    ['pointerdown', 'keydown', 'touchstart'].forEach(function (eventName) {
-      document.addEventListener(
-        eventName,
-        function () {
-          if (state.unlocked) {
-            resetIdleTimer();
-          }
-        },
-        { passive: true }
-      );
-    });
   }
 
   /* ---------------- Init ---------------- */
@@ -1329,19 +1198,14 @@
     els.recordDate.max = today;
     els.recordDate.value = today;
     setDefaultRecordTimes();
-    setError(els.lockError, '');
     setError(els.recordError, '');
     setError(els.settingsError, '');
     showBackgroundMessage('');
 
     refreshBackgrounds();
 
-    if (Auth.isUnlocked()) {
-      showApp();
-      initDashboard();
-    } else {
-      showLock('');
-    }
+    showApp();
+    initDashboard();
 
     window.setInterval(tick, 1000);
   }
