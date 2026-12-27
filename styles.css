@@ -1060,9 +1060,16 @@ button {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 880px;
-  min-height: calc(100vh - 192px);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 560px;
   margin: 0 auto;
+  padding: 64px 24px 72px;
+}
+
+.game-view .view-head {
+  margin-bottom: 14px;
 }
 
 .game-controls {
@@ -1180,8 +1187,8 @@ button {
 
 .rhythm-stage {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 380px;
+  flex: 1 1 0;
+  min-height: 300px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 22px;
@@ -1289,7 +1296,10 @@ button {
   }
 
   .game-view {
-    min-height: calc(100vh - 176px);
+    height: 100vh;
+    height: 100dvh;
+    min-height: 560px;
+    padding: 60px 16px 64px;
   }
 
   .game-controls {
@@ -1302,7 +1312,7 @@ button {
   }
 
   .rhythm-stage {
-    min-height: 340px;
+    min-height: 280px;
     border-radius: 18px;
   }
 

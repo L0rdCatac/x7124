@@ -20,7 +20,7 @@
 })(typeof window !== 'undefined' ? window : null, function (root) {
   'use strict';
 
-  var TRAVEL_TIME = 0.6;
+  var TRAVEL_TIME = 0.5;
   var PERFECT_WINDOW = 0.05;
   var GOOD_WINDOW = 0.1;
   var MISS_WINDOW = 0.15;
@@ -42,6 +42,11 @@
     good: '196, 181, 253',
     miss: '251, 113, 133'
   };
+  var GOOD_FEEDBACK_COLORS = {
+    early: '96, 165, 250',
+    late: '248, 113, 113'
+  };
+  var GOOD_FEEDBACK_DURATION = 0.5;
 
   var state = {
     initialized: false,
@@ -56,6 +61,7 @@
     endTime: 0,
     rafId: 0,
     flashes: [null, null],
+    goodFeedback: [null, null],
     canvas: null,
     ctx: null,
     stage: null,
@@ -266,6 +272,9 @@
     active.note.state = rating;
     state.counts[rating] += 1;
     state.flashes[lane] = { time: now, type: rating };
+    if (rating === 'good') {
+      state.goodFeedback[lane] = { time: now, type: active.offset < 0 ? 'early' : 'late' };
+    }
   }
 
   function handleKeyDown(event) {
@@ -325,6 +334,7 @@
     state.notes = generateNotes(start, state.bpm, state.duration);
     state.counts = { perfect: 0, good: 0, miss: 0 };
     state.flashes = [null, null];
+    state.goodFeedback = [null, null];
     state.startTime = start;
     state.endTime = start + state.duration;
     state.playing = true;
@@ -395,6 +405,7 @@
     }
     hideResult();
     updatePhaseUi();
+    state.goodFeedback = [null, null];
   }
 
   function normalizeBpmInput() {
@@ -465,8 +476,8 @@
   }
 
   function computeGeometry(width, height) {
-    var gap = Math.max(8, Math.min(16, width * 0.018));
-    var totalW = Math.min(width - 24, 420);
+    var gap = Math.max(8, Math.min(18, width * 0.018));
+    var totalW = Math.min(width - 32, 960);
     var laneW = (totalW - gap) / 2;
     var totalLaneW = laneW * 2 + gap;
     var startX = (width - totalLaneW) / 2;
@@ -501,6 +512,7 @@
     drawLanes(ctx, g);
     drawJudgmentLine(ctx, g);
     drawFlashes(ctx, g, time);
+    drawGoodFeedback(ctx, g, time);
     drawNotes(ctx, g, time);
   }
 
@@ -557,6 +569,32 @@
       gradient.addColorStop(1, 'rgba(' + rgb + ', ' + (alpha * 0.42).toFixed(3) + ')');
       ctx.fillStyle = gradient;
       ctx.fillRect(x, g.judgmentY - 72, g.laneW, 72);
+    }
+  }
+
+  function drawGoodFeedback(ctx, g, now) {
+    for (var lane = 0; lane < 2; lane += 1) {
+      var feedback = state.goodFeedback[lane];
+      if (!feedback) {
+        continue;
+      }
+      var age = now - feedback.time;
+      if (age < 0 || age > GOOD_FEEDBACK_DURATION) {
+        continue;
+      }
+      var alpha = 1 - age / GOOD_FEEDBACK_DURATION;
+      var rgb = GOOD_FEEDBACK_COLORS[feedback.type];
+      var x = g.laneX[lane] + g.laneW / 2;
+      var y = g.judgmentY - 18 - Math.min(10, age * 30);
+      ctx.save();
+      ctx.font = '600 12px Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(feedback.type, x, y);
+      ctx.restore();
     }
   }
 
