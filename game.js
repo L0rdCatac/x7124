@@ -57,11 +57,14 @@
     duration: DEFAULT_DURATION,
     notes: [],
     counts: { perfect: 0, good: 0, miss: 0 },
+    resultStats: { early: 0, late: 0, avgDelayMs: null },
     startTime: 0,
     endTime: 0,
     rafId: 0,
     flashes: [null, null],
     goodFeedback: [null, null],
+    audioCtx: null,
+    metronome: null,
     canvas: null,
     ctx: null,
     stage: null,
@@ -142,6 +145,89 @@
     return document.getElementById(id);
   }
 
+  /* ---------------- Audio / metronome ---------------- */
+
+  function getAudioContext() {
+    if (state.audioCtx) {
+      return state.audioCtx;
+    }
+    var AudioCtor = root && (root.AudioContext || root.webkitAudioContext);
+    if (!AudioCtor) {
+      return null;
+    }
+    try {
+      state.audioCtx = new AudioCtor();
+    } catch (error) {
+      state.audioCtx = null;
+    }
+    return state.audioCtx;
+  }
+
+  function resumeAudioContext() {
+    var context = getAudioContext();
+    if (!context) {
+      return null;
+    }
+    if (context.state === 'suspended' && typeof context.resume === 'function') {
+      try {
+        var pending = context.resume();
+        if (pending && typeof pending.catch === 'function') {
+          pending.catch(function () {});
+        }
+      } catch (error) {
+        // Audio is optional; gameplay must not depend on it.
+      }
+    }
+    return context;
+  }
+
+  function playMetronomeClick(context, time, accent) {
+    try {
+      var oscillator = context.createOscillator();
+      var gain = context.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(accent ? 1760 : 1320, time);
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(accent ? 0.17 : 0.12, time + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(time);
+      oscillator.stop(time + 0.06);
+    } catch (error) {
+      // Ignore audio failures; the game still works.
+    }
+  }
+
+  function scheduleMetronome(now) {
+    var metronome = state.metronome;
+    if (!metronome || !state.playing) {
+      return;
+    }
+    var context = state.audioCtx;
+    if (!context) {
+      return;
+    }
+    if (context.state !== 'running') {
+      if (context.state === 'suspended') {
+        resumeAudioContext();
+      }
+      return;
+    }
+    var lookahead = 0.12;
+    while (true) {
+      var beatTime = metronome.firstBeat + metronome.index * metronome.interval;
+      if (beatTime >= state.endTime - 0.001 || beatTime > now + lookahead) {
+        break;
+      }
+      if (beatTime >= now - 0.04) {
+        var at = context.currentTime + Math.max(0, beatTime - now);
+        playMetronomeClick(context, at, metronome.index % 4 === 0);
+      }
+      metronome.index += 1;
+    }
+  }
+
   /* ---------------- Game setup ---------------- */
 
   function init() {
@@ -162,7 +248,10 @@
       result: $('gameResult'),
       perfect: $('gamePerfect'),
       good: $('gameGood'),
-      miss: $('gameMiss')
+      miss: $('gameMiss'),
+      early: $('gameEarly'),
+      late: $('gameLate'),
+      avgDelay: $('gameAvgDelay')
     };
     state.canvas = canvas;
     state.ctx = canvas.getContext('2d');
@@ -270,6 +359,7 @@
       return;
     }
     active.note.state = rating;
+    active.note.offset = active.offset;
     state.counts[rating] += 1;
     state.flashes[lane] = { time: now, type: rating };
     if (rating === 'good') {
@@ -317,6 +407,7 @@
     }
     var now = nowSeconds();
     registerMisses(now);
+    scheduleMetronome(now);
     draw(now);
     if (now >= state.endTime) {
       finishGame(now);
@@ -333,10 +424,17 @@
     var start = nowSeconds();
     state.notes = generateNotes(start, state.bpm, state.duration);
     state.counts = { perfect: 0, good: 0, miss: 0 };
+    state.resultStats = { early: 0, late: 0, avgDelayMs: null };
     state.flashes = [null, null];
     state.goodFeedback = [null, null];
     state.startTime = start;
     state.endTime = start + state.duration;
+    state.metronome = {
+      firstBeat: start + TRAVEL_TIME,
+      interval: 60 / state.bpm,
+      index: 0
+    };
+    resumeAudioContext();
     state.playing = true;
     state.phase = 'playing';
     hideResult();
@@ -347,6 +445,17 @@
     resizeCanvas();
     cancelFrame(state.rafId);
     state.rafId = requestFrame(frame);
+  }
+
+  function formatAverageDelay(ms) {
+    if (ms === null || !Number.isFinite(ms)) {
+      return '--';
+    }
+    var rounded = Math.round(ms * 10) / 10;
+    if (rounded === 0) {
+      rounded = 0;
+    }
+    return (rounded > 0 ? '+' : '') + rounded.toFixed(1) + ' ms';
   }
 
   function finishGame(now) {
@@ -360,14 +469,45 @@
         state.counts.miss += 1;
       }
     }
+    var early = 0;
+    var late = 0;
+    var delaySum = 0;
+    var hitCount = 0;
+    for (var j = 0; j < state.notes.length; j += 1) {
+      var note = state.notes[j];
+      if (note.state !== 'perfect' && note.state !== 'good') {
+        continue;
+      }
+      hitCount += 1;
+      delaySum += typeof note.offset === 'number' ? note.offset : 0;
+      if (note.state === 'good') {
+        if (note.offset < 0) {
+          early += 1;
+        } else if (note.offset > 0) {
+          late += 1;
+        }
+      }
+    }
+    var avgDelayMs = hitCount > 0 ? (delaySum / hitCount) * 1000 : null;
+    state.resultStats = { early: early, late: late, avgDelayMs: avgDelayMs };
     state.playing = false;
     state.phase = 'result';
+    state.metronome = null;
     cancelFrame(state.rafId);
     updatePhaseUi();
     if (state.el.perfect) {
       state.el.perfect.textContent = String(state.counts.perfect);
       state.el.good.textContent = String(state.counts.good);
       state.el.miss.textContent = String(state.counts.miss);
+    }
+    if (state.el.early) {
+      state.el.early.textContent = String(early);
+    }
+    if (state.el.late) {
+      state.el.late.textContent = String(late);
+    }
+    if (state.el.avgDelay) {
+      state.el.avgDelay.textContent = formatAverageDelay(avgDelayMs);
     }
     state.el.result.hidden = false;
     draw(now);
@@ -395,6 +535,7 @@
       return;
     }
     state.active = false;
+    state.metronome = null;
     cancelFrame(state.rafId);
     if (state.playing) {
       state.playing = false;
@@ -641,6 +782,15 @@
         perfect: state.counts.perfect,
         good: state.counts.good,
         miss: state.counts.miss
+      },
+      resultStats: {
+        early: state.resultStats.early,
+        late: state.resultStats.late,
+        avgDelayMs: state.resultStats.avgDelayMs
+      },
+      metronome: {
+        audioState: state.audioCtx ? state.audioCtx.state : 'none',
+        nextBeat: state.metronome ? state.metronome.index : 0
       }
     };
   }
