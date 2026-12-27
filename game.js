@@ -28,7 +28,8 @@
   var MAX_BPM = 300;
   var DEFAULT_BPM = 180;
   var DEFAULT_DURATION = 10;
-  var DURATIONS = [5, 10, 15, 30];
+  var DURATIONS = [1, 3, 5, 10, 30];
+  var METRONOME_SUBDIVISION = 4;
   var KEY_LANES = {
     f: 0,
     j: 1,
@@ -57,7 +58,7 @@
     duration: DEFAULT_DURATION,
     notes: [],
     counts: { perfect: 0, good: 0, miss: 0 },
-    resultStats: { early: 0, late: 0, avgDelayMs: null },
+    resultStats: { early: 0, late: 0, avgDelayMs: null, accuracy: null, score: 0 },
     startTime: 0,
     endTime: 0,
     rafId: 0,
@@ -100,7 +101,7 @@
         break;
       }
       notes.push({
-        lane: i % 2,
+        lane: i % 2 === 0 ? 1 : 0,
         hitTime: hitTime,
         state: 'pending'
       });
@@ -124,6 +125,23 @@
 
   function nowSeconds() {
     return (root && root.performance && root.performance.now ? root.performance.now() : Date.now()) / 1000;
+  }
+
+  function calculateAccuracy(counts) {
+    var perfect = counts && Number(counts.perfect) || 0;
+    var good = counts && Number(counts.good) || 0;
+    var miss = counts && Number(counts.miss) || 0;
+    var total = perfect + good + miss;
+    if (total <= 0) {
+      return 0;
+    }
+    return (perfect + good * 0.5) / total;
+  }
+
+  function calculateScore(bpm, accuracy) {
+    var accuracyValue = Math.min(1, Math.max(0, Number(accuracy) || 0));
+    var bpmFactor = (clampBpm(bpm) - MIN_BPM) / (MAX_BPM - MIN_BPM);
+    return Math.round(1000 * accuracyValue * (0.7 + 0.3 * bpmFactor));
   }
 
   function requestFrame(callback) {
@@ -186,14 +204,14 @@
       var oscillator = context.createOscillator();
       var gain = context.createGain();
       oscillator.type = 'triangle';
-      oscillator.frequency.setValueAtTime(accent ? 1760 : 1320, time);
+      oscillator.frequency.setValueAtTime(accent ? 1760 : 1100, time);
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.exponentialRampToValueAtTime(accent ? 0.17 : 0.12, time + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+      gain.gain.exponentialRampToValueAtTime(accent ? 0.16 : 0.05, time + (accent ? 0.003 : 0.0015));
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + (accent ? 0.06 : 0.028));
       oscillator.connect(gain);
       gain.connect(context.destination);
       oscillator.start(time);
-      oscillator.stop(time + 0.06);
+      oscillator.stop(time + (accent ? 0.065 : 0.032));
     } catch (error) {
       // Ignore audio failures; the game still works.
     }
@@ -222,7 +240,7 @@
       }
       if (beatTime >= now - 0.04) {
         var at = context.currentTime + Math.max(0, beatTime - now);
-        playMetronomeClick(context, at, metronome.index % 4 === 0);
+        playMetronomeClick(context, at, metronome.index % METRONOME_SUBDIVISION === 0);
       }
       metronome.index += 1;
     }
@@ -251,7 +269,9 @@
       miss: $('gameMiss'),
       early: $('gameEarly'),
       late: $('gameLate'),
-      avgDelay: $('gameAvgDelay')
+      avgDelay: $('gameAvgDelay'),
+      accuracy: $('gameAccuracy'),
+      score: $('gameScore')
     };
     state.canvas = canvas;
     state.ctx = canvas.getContext('2d');
@@ -292,6 +312,9 @@
       });
     });
     canvas.addEventListener('pointerdown', handlePointerDown);
+    canvas.addEventListener('contextmenu', function (event) {
+      event.preventDefault();
+    });
     document.addEventListener('keydown', handleKeyDown);
 
     if (root && typeof root.ResizeObserver === 'function') {
@@ -387,6 +410,11 @@
     if (!state.active || !state.playing) {
       return;
     }
+    if (event.pointerType === 'mouse' && event.button === 2) {
+      event.preventDefault();
+      hitLane(1);
+      return;
+    }
     var rect = state.canvas.getBoundingClientRect();
     var g = state.geometry;
     if (!rect.width || !g.width) {
@@ -424,14 +452,14 @@
     var start = nowSeconds();
     state.notes = generateNotes(start, state.bpm, state.duration);
     state.counts = { perfect: 0, good: 0, miss: 0 };
-    state.resultStats = { early: 0, late: 0, avgDelayMs: null };
+    state.resultStats = { early: 0, late: 0, avgDelayMs: null, accuracy: null, score: 0 };
     state.flashes = [null, null];
     state.goodFeedback = [null, null];
     state.startTime = start;
     state.endTime = start + state.duration;
     state.metronome = {
       firstBeat: start + TRAVEL_TIME,
-      interval: 60 / state.bpm,
+      interval: (60 / state.bpm) / METRONOME_SUBDIVISION,
       index: 0
     };
     resumeAudioContext();
@@ -456,6 +484,11 @@
       rounded = 0;
     }
     return (rounded > 0 ? '+' : '') + rounded.toFixed(1) + ' ms';
+  }
+
+  function formatAccuracy(percent) {
+    var rounded = Math.round(percent * 10) / 10;
+    return (rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)) + '%';
   }
 
   function finishGame(now) {
@@ -489,7 +522,15 @@
       }
     }
     var avgDelayMs = hitCount > 0 ? (delaySum / hitCount) * 1000 : null;
-    state.resultStats = { early: early, late: late, avgDelayMs: avgDelayMs };
+    var accuracy = calculateAccuracy(state.counts) * 100;
+    var score = calculateScore(state.bpm, accuracy / 100);
+    state.resultStats = {
+      early: early,
+      late: late,
+      avgDelayMs: avgDelayMs,
+      accuracy: accuracy,
+      score: score
+    };
     state.playing = false;
     state.phase = 'result';
     state.metronome = null;
@@ -508,6 +549,12 @@
     }
     if (state.el.avgDelay) {
       state.el.avgDelay.textContent = formatAverageDelay(avgDelayMs);
+    }
+    if (state.el.accuracy) {
+      state.el.accuracy.textContent = formatAccuracy(accuracy);
+    }
+    if (state.el.score) {
+      state.el.score.textContent = String(score);
     }
     state.el.result.hidden = false;
     draw(now);
@@ -786,11 +833,14 @@
       resultStats: {
         early: state.resultStats.early,
         late: state.resultStats.late,
-        avgDelayMs: state.resultStats.avgDelayMs
+        avgDelayMs: state.resultStats.avgDelayMs,
+        accuracy: state.resultStats.accuracy,
+        score: state.resultStats.score
       },
       metronome: {
         audioState: state.audioCtx ? state.audioCtx.state : 'none',
-        nextBeat: state.metronome ? state.metronome.index : 0
+        nextBeat: state.metronome ? state.metronome.index : 0,
+        interval: state.metronome ? state.metronome.interval : null
       }
     };
   }
@@ -804,6 +854,8 @@
     generateNotes: generateNotes,
     judgeOffset: judgeOffset,
     noteInterval: noteInterval,
+    calculateAccuracy: calculateAccuracy,
+    calculateScore: calculateScore,
     clampBpm: clampBpm,
     constants: {
       TRAVEL_TIME: TRAVEL_TIME,

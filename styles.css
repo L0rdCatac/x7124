@@ -1214,10 +1214,10 @@ button {
   inset: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-content: center;
   justify-items: center;
-  gap: 24px 32px;
+  gap: 24px 24px;
   padding: 24px;
   background: rgba(4, 8, 18, 0.48);
   backdrop-filter: blur(10px);

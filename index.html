@@ -195,9 +195,10 @@
           </label>
 
           <div class="game-durations" role="group" aria-label="Duration">
+            <button class="game-duration-btn" type="button" data-duration="1" aria-pressed="false">1s</button>
+            <button class="game-duration-btn" type="button" data-duration="3" aria-pressed="false">3s</button>
             <button class="game-duration-btn" type="button" data-duration="5" aria-pressed="false">5s</button>
             <button class="game-duration-btn is-selected" type="button" data-duration="10" aria-pressed="true">10s</button>
-            <button class="game-duration-btn" type="button" data-duration="15" aria-pressed="false">15s</button>
             <button class="game-duration-btn" type="button" data-duration="30" aria-pressed="false">30s</button>
           </div>
 
@@ -220,6 +221,10 @@
               <strong id="gameMiss" class="game-result-value">0</strong>
             </div>
             <div class="game-result-item">
+              <span class="game-result-label">Accuracy</span>
+              <strong id="gameAccuracy" class="game-result-value">0%</strong>
+            </div>
+            <div class="game-result-item">
               <span class="game-result-label">Early</span>
               <strong id="gameEarly" class="game-result-value">0</strong>
             </div>
@@ -230,6 +235,10 @@
             <div class="game-result-item">
               <span class="game-result-label">Avg delay</span>
               <strong id="gameAvgDelay" class="game-result-value game-result-value-delay">--</strong>
+            </div>
+            <div class="game-result-item">
+              <span class="game-result-label">Score</span>
+              <strong id="gameScore" class="game-result-value">0</strong>
             </div>
           </div>
         </div>
