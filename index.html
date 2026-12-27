@@ -60,6 +60,7 @@
           <nav class="home-links" aria-label="Features">
             <button class="feature-link" type="button" data-view="health">Health</button>
             <button class="feature-link" type="button" data-view="study">Study</button>
+            <button class="feature-link" type="button" data-view="game">Game</button>
           </nav>
         </div>
       </section>
@@ -180,6 +181,47 @@
           <h1>Study</h1>
         </header>
       </section>
+
+      <section id="gameView" class="view game-view" data-view-panel="game" hidden>
+        <header class="view-head">
+          <button class="back-btn" type="button" data-view="home" aria-label="Back to home">←</button>
+          <h1>Game</h1>
+        </header>
+
+        <div class="game-controls">
+          <label class="game-control game-bpm-control">
+            <span class="game-control-label">BPM</span>
+            <input id="gameBpm" class="game-bpm-input" type="number" min="150" max="300" step="1" value="180" inputmode="numeric" autocomplete="off" required>
+          </label>
+
+          <div class="game-durations" role="group" aria-label="Duration">
+            <button class="game-duration-btn" type="button" data-duration="5" aria-pressed="false">5s</button>
+            <button class="game-duration-btn is-selected" type="button" data-duration="10" aria-pressed="true">10s</button>
+            <button class="game-duration-btn" type="button" data-duration="15" aria-pressed="false">15s</button>
+            <button class="game-duration-btn" type="button" data-duration="30" aria-pressed="false">30s</button>
+          </div>
+
+          <button id="gameStartBtn" class="btn-primary game-start-btn" type="button">Start</button>
+        </div>
+
+        <div class="rhythm-stage">
+          <canvas id="gameCanvas" aria-label="Two-lane rhythm game"></canvas>
+          <div id="gameResult" class="game-result" role="status" aria-live="polite" hidden>
+            <div class="game-result-item">
+              <span class="game-result-label">Perfect</span>
+              <strong id="gamePerfect" class="game-result-value">0</strong>
+            </div>
+            <div class="game-result-item">
+              <span class="game-result-label">Good</span>
+              <strong id="gameGood" class="game-result-value">0</strong>
+            </div>
+            <div class="game-result-item">
+              <span class="game-result-label">Miss</span>
+              <strong id="gameMiss" class="game-result-value">0</strong>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <button id="settingsBtn" class="settings-fab" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel">
@@ -209,6 +251,7 @@
 
   <script src="sleep.js"></script>
   <script src="auth.js"></script>
+  <script src="game.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

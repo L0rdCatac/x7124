@@ -41,7 +41,7 @@
   var IDS = [
     'lockScreen', 'lockForm', 'passwordInput', 'unlockBtn', 'lockError',
     'appShell', 'lockBtn', 'homeView', 'homeTime', 'homeGreeting',
-    'healthView', 'studyView',
+    'healthView', 'studyView', 'gameView',
     'scoreTotal', 'scoreRing', 'durScore', 'bedScore', 'regScore', 'wakeScore',
     'recordForm', 'recordDate', 'bedTime', 'wakeTime', 'recordError',
     'saveRecordBtn', 'cancelEditBtn',
@@ -245,12 +245,20 @@
   /* ---------------- View navigation ---------------- */
 
   function showView(name) {
-    var view = name === 'health' || name === 'study' ? name : 'home';
+    var view = name === 'health' || name === 'study' || name === 'game' ? name : 'home';
     state.currentView = view;
     els.homeView.hidden = view !== 'home';
     els.healthView.hidden = view !== 'health';
     els.studyView.hidden = view !== 'study';
+    els.gameView.hidden = view !== 'game';
     closeSettingsPanel();
+    if (window.RhythmGame) {
+      if (view === 'game') {
+        window.RhythmGame.activate();
+      } else {
+        window.RhythmGame.deactivate();
+      }
+    }
     window.scrollTo(0, 0);
   }
 

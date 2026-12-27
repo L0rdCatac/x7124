@@ -1054,6 +1054,194 @@ button {
   transform: translate(-50%, 0);
 }
 
+/* ---------------- Game ---------------- */
+
+.game-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 880px;
+  min-height: calc(100vh - 192px);
+  margin: 0 auto;
+}
+
+.game-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.game-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-bpm-control {
+  padding: 4px 10px 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(8, 13, 28, 0.46);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.game-bpm-control:focus-within {
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.1);
+}
+
+.game-control-label {
+  color: rgba(222, 233, 255, 0.58);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.game-bpm-input {
+  width: 68px;
+  padding: 6px 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.98rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+}
+
+.game-bpm-input:disabled {
+  opacity: 0.55;
+}
+
+.game-durations {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  background: rgba(8, 13, 28, 0.46);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.game-duration-btn {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(226, 236, 255, 0.62);
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.game-duration-btn:hover:not(:disabled) {
+  color: #fff;
+}
+
+.game-duration-btn.is-selected {
+  background: rgba(186, 230, 253, 0.16);
+  color: #eff8ff;
+  box-shadow: inset 0 0 0 1px rgba(186, 230, 253, 0.22);
+}
+
+.game-duration-btn:focus-visible {
+  outline: 2px solid rgba(186, 230, 253, 0.75);
+  outline-offset: 2px;
+}
+
+.game-duration-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.game-start-btn {
+  padding: 8px 18px;
+  font-size: 0.88rem;
+}
+
+.game-start-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+
+.rhythm-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 380px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  background: rgba(6, 10, 22, 0.52);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#gameCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-result {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 7vw, 72px);
+  padding: 24px;
+  background: rgba(4, 8, 18, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+}
+
+.game-result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 84px;
+}
+
+.game-result-label {
+  color: rgba(222, 235, 255, 0.66);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.game-result-value {
+  color: #f8fbff;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 30px rgba(125, 211, 252, 0.25);
+}
+
 /* ---------------- Animations ---------------- */
 
 @keyframes spin {
@@ -1098,6 +1286,29 @@ button {
 
   .home-view {
     padding: 24px 16px 84px;
+  }
+
+  .game-view {
+    min-height: calc(100vh - 176px);
+  }
+
+  .game-controls {
+    gap: 8px 10px;
+    margin-bottom: 12px;
+  }
+
+  .game-duration-btn {
+    padding: 7px 10px;
+  }
+
+  .rhythm-stage {
+    min-height: 340px;
+    border-radius: 18px;
+  }
+
+  .game-result {
+    gap: 24px;
+    padding: 16px;
   }
 
   .home-time {
